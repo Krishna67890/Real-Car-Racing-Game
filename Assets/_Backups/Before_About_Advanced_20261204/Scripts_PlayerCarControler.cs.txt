@@ -1,0 +1,120 @@
+using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+
+public class PlayerCarControler : MonoBehaviour
+{
+    [Header("Wheels collider")]
+    public WheelCollider frontLeftWheelCollider;
+    public WheelCollider frontRightWheelCollider;
+    public WheelCollider backLeftWheelCollider;
+    public WheelCollider backRightWheelCollider;
+
+    [Header("Wheels Transform")]
+    public Transform frontLeftWheelTransform;
+    public Transform frontRightWheelTransform;
+    public Transform backLeftWheelTransform;
+    public Transform backRightWheelTransform;
+
+    [Header("Car Engine")]
+    public float accelerationForce = 300f;
+    public float breakingForce = 3000f;
+    public float presentBreakForce = 0f;
+    public float presentAcceleration = 0f;
+
+    [Header("Car Steering")]
+    public float wheelsTorque = 35f;
+    public float presentTurnAngle = 0f;
+
+    private void Update()
+    {
+        MoveCar();
+        CarSteering();
+        ApplyBreaks();
+    }
+
+    private float ReadSteeringInput()
+    {
+        float value = Input.GetAxis("Horizontal");
+        if (Application.isMobilePlatform)
+        {
+            foreach (Touch touch in Input.touches)
+            {
+                Vector2 p = touch.position;
+                if (p.y <= Screen.height * 0.36f && p.x <= Screen.width * 0.46f)
+                {
+                    float touchSteer = Mathf.Clamp((p.x / Screen.width - 0.23f) * 5.5f, -1f, 1f);
+                    if (Mathf.Abs(touchSteer) > Mathf.Abs(value)) value = touchSteer;
+                }
+            }
+        }
+        return value;
+    }
+
+    private float ReadThrottleInput()
+    {
+        float value = Input.GetAxis("Vertical");
+        if (Application.isMobilePlatform)
+        {
+            foreach (Touch touch in Input.touches)
+            {
+                Vector2 p = touch.position;
+                if (p.y <= Screen.height * 0.34f && p.x >= Screen.width * 0.58f) value = Mathf.Max(value, 1f);
+                // The center touch zone is a brake region, handled by ReadMobileBrake().
+            }
+        }
+        return value;
+    }
+
+private void MoveCar()
+    {
+        presentAcceleration = accelerationForce * ReadThrottleInput();
+        frontLeftWheelCollider.motorTorque = presentAcceleration;
+        frontRightWheelCollider.motorTorque = presentAcceleration;
+        backLeftWheelCollider.motorTorque = presentAcceleration;
+        backRightWheelCollider.motorTorque = presentAcceleration;
+    }
+
+    private void CarSteering()
+    {
+        presentTurnAngle = wheelsTorque * ReadSteeringInput();
+        frontLeftWheelCollider.steerAngle = presentTurnAngle;
+        frontRightWheelCollider.steerAngle = presentTurnAngle;
+        SteeringWheels(frontLeftWheelCollider, frontLeftWheelTransform);
+        SteeringWheels(frontRightWheelCollider, frontRightWheelTransform);
+        SteeringWheels(backLeftWheelCollider, backLeftWheelTransform);
+        SteeringWheels(backRightWheelCollider, backRightWheelTransform);
+    }
+
+    private void SteeringWheels(WheelCollider WC, Transform WT)
+    {
+        Vector3 position;
+        Quaternion rotation;
+
+        WC.GetWorldPose(out position, out rotation);
+
+        WT.position = position;
+        WT.rotation = rotation;
+    }
+
+    private bool ReadMobileBrake()
+    {
+        if (!Application.isMobilePlatform) return false;
+        foreach (Touch touch in Input.touches)
+        {
+            Vector2 p = touch.position;
+            if (p.y <= Screen.height * 0.34f && p.x >= Screen.width * 0.42f && p.x < Screen.width * 0.58f)
+                return true;
+        }
+        return false;
+    }
+
+public void ApplyBreaks()
+    {
+        presentBreakForce = Input.GetKey(KeyCode.Space) || ReadMobileBrake() ? breakingForce : 0f;
+        frontLeftWheelCollider.brakeTorque = presentBreakForce;
+        frontRightWheelCollider.brakeTorque = presentBreakForce;
+        backLeftWheelCollider.brakeTorque = presentBreakForce;
+        backRightWheelCollider.brakeTorque = presentBreakForce;
+    }
+}
